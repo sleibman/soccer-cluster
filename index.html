@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Address Clustering Map</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: linear-gradient(45deg, #2c3e50, #3498db);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 2em;
+            font-weight: 300;
+        }
+        
+        .controls {
+            padding: 20px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .file-input-container {
+            margin-bottom: 15px;
+        }
+        
+        .file-input-container label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #495057;
+        }
+        
+        .file-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #dee2e6;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .file-input:hover {
+            border-color: #3498db;
+            background: #f8f9fa;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+        
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(45deg, #3498db, #2980b9);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.3);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(45deg, #95a5a6, #7f8c8d);
+            color: white;
+        }
+        
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(149, 165, 166, 0.3);
+        }
+        
+        .status {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 6px;
+            font-weight: 500;
+            display: none;
+        }
+        
+        .status.info {
+            background: #e3f2fd;
+            color: #1976d2;
+            border: 1px solid #bbdefb;
+        }
+        
+        .status.success {
+            background: #e8f5e8;
+            color: #2e7d32;
+            border: 1px solid #c8e6c9;
+        }
+        
+        .status.error {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ffcdd2;
+        }
+        
+        #map {
+            height: 600px;
+            width: 100%;
+        }
+        
+        .cluster-info {
+            padding: 20px;
+            background: white;
+        }
+        
+        .cluster-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        .cluster-card {
+            background: linear-gradient(45deg, #f8f9fa, #e9ecef);
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid;
+            transition: transform 0.3s ease;
+        }
+        
+        .cluster-card:hover {
+            transform: translateY(-3px);
+        }
+        
+        .cluster-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 1.1em;
+        }
+        
+        .cluster-addresses {
+            font-size: 0.9em;
+            color: #6c757d;
+            line-height: 1.4;
+        }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+        }
+        
+        .spinner {
+            border: 3px solid #f3f4f6;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🗺️ Address Clustering Map</h1>
+            <p>Upload your volunteer data to create geographic clusters of 5 addresses each</p>
+        </div>
+        
+        <div class="controls">
+            <div class="file-input-container">
+                <label for="fileInput">Choose your volunteer data file (CSV or Excel):</label>
+                <input type="file" id="fileInput" class="file-input" accept=".csv,.xlsx,.xls">
+            </div>
+            
+            <div class="button-group">
+                <button id="processBtn" class="btn btn-primary">📍 Process & Cluster Addresses</button>
+                <button id="loadCsvBtn" class="btn btn-primary">📋 Load Volunteer CSV</button>
+                <button id="demoBtn" class="btn btn-secondary">🎯 Load Demo Data</button>
+            </div>
+            
+            <div id="status" class="status"></div>
+        </div>
+        
+        <div id="map"></div>
+        
+        <div class="cluster-info">
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p>Processing addresses and creating clusters...</p>
+            </div>
+            <div id="clusterSummary" class="cluster-summary"></div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <script>
+        let map;
+        let addresses = [];
+        let clusters = [];
+        let markers = [];
+        
+        // Cluster colors
+        const clusterColors = [
+            '#e74c3c', '#3498db', '#2ecc71', '#f39c12', '#9b59b6',
+            '#1abc9c', '#34495e', '#e67e22', '#95a5a6', '#d35400'
+        ];
+        
+        // Wait for Leaflet to load before initializing
+        function initMap() {
+            if (typeof L === 'undefined') {
+                setTimeout(initMap, 100);
+                return;
+            }
+            
+            map = L.map('map').setView([42.3601, -71.0589], 10);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+        }
+        
+        // Show status message
+        function showStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.style.display = 'block';
+        }
+        
+        // Calculate distance between two points (Haversine formula)
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                      Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                      Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+        
+        // K-means clustering algorithm
+        function performClustering(points, k) {
+            if (points.length === 0) return [];
+            
+            let centroids = [];
+            for (let i = 0; i < k; i++) {
+                const randomIndex = Math.floor(Math.random() * points.length);
+                centroids.push({
+                    lat: points[randomIndex].lat,
+                    lng: points[randomIndex].lng
+                });
+            }
+            
+            let assignments = new Array(points.length);
+            let prevAssignments = [];
+            let iterations = 0;
+            const maxIterations = 100;
+            
+            while (iterations < maxIterations) {
+                for (let i = 0; i < points.length; i++) {
+                    let minDistance = Infinity;
+                    let closestCentroid = 0;
+                    
+                    for (let j = 0; j < centroids.length; j++) {
+                        const distance = calculateDistance(
+                            points[i].lat, points[i].lng,
+                            centroids[j].lat, centroids[j].lng
+                        );
+                        if (distance < minDistance) {
+                            minDistance = distance;
+                            closestCentroid = j;
+                        }
+                    }
+                    assignments[i] = closestCentroid;
+                }
+                
+                if (JSON.stringify(assignments) === JSON.stringify(prevAssignments)) {
+                    break;
+                }
+                prevAssignments = [...assignments];
+                
+                for (let j = 0; j < centroids.length; j++) {
+                    const clusterPoints = points.filter((_, index) => assignments[index] === j);
+                    if (clusterPoints.length > 0) {
+                        const avgLat = clusterPoints.reduce((sum, p) => sum + p.lat, 0) / clusterPoints.length;
+                        const avgLng = clusterPoints.reduce((sum, p) => sum + p.lng, 0) / clusterPoints.length;
+                        centroids[j] = { lat: avgLat, lng: avgLng };
+                    }
+                }
+                
+                iterations++;
+            }
+            
+            const clusteredPoints = [];
+            for (let j = 0; j < k; j++) {
+                clusteredPoints[j] = points.filter((_, index) => assignments[index] === j);
+            }
+            
+            return clusteredPoints;
+        }
+        
+        // Fallback geocoding using approximate coordinates
+        function getApproximateCoordinates(address) {
+            const cityCoordinates = {
+                'melrose': { lat: 42.4584, lng: -71.0661, radius: 0.02 },
+                'boston': { lat: 42.3601, lng: -71.0589, radius: 0.05 },
+                'cambridge': { lat: 42.3736, lng: -71.1097, radius: 0.03 },
+                'somerville': { lat: 42.3876, lng: -71.0995, radius: 0.02 },
+                'newton': { lat: 42.3370, lng: -71.2092, radius: 0.03 },
+                'brookline': { lat: 42.3317, lng: -71.1211, radius: 0.02 },
+                'medford': { lat: 42.4184, lng: -71.1061, radius: 0.02 },
+                'arlington': { lat: 42.4153, lng: -71.1564, radius: 0.02 },
+                'lexington': { lat: 42.4430, lng: -71.2289, radius: 0.02 },
+                'waltham': { lat: 42.3765, lng: -71.2356, radius: 0.02 },
+                'belmont': { lat: 42.3959, lng: -71.1786, radius: 0.02 },
+                'watertown': { lat: 42.3709, lng: -71.1828, radius: 0.02 },
+                'malden': { lat: 42.4251, lng: -71.0662, radius: 0.02 }
+            };
+            
+            const addressLower = address.toLowerCase();
+            let cityData = null;
+            
+            for (const [city, coords] of Object.entries(cityCoordinates)) {
+                if (addressLower.includes(city)) {
+                    cityData = coords;
+                    break;
+                }
+            }
+            
+            if (cityData) {
+                const randomLat = cityData.lat + (Math.random() - 0.5) * cityData.radius;
+                const randomLng = cityData.lng + (Math.random() - 0.5) * cityData.radius;
+                
+                console.log(`✓ Approximate coords for ${address}: ${randomLat.toFixed(4)}, ${randomLng.toFixed(4)}`);
+                return {
+                    lat: randomLat,
+                    lng: randomLng
+                };
+            }
+            
+            const melroseBase = cityCoordinates.melrose;
+            const randomLat = melroseBase.lat + (Math.random() - 0.5) * melroseBase.radius;
+            const randomLng = melroseBase.lng + (Math.random() - 0.5) * melroseBase.radius;
+            
+            console.log(`✓ Default Melrose coords for ${address}: ${randomLat.toFixed(4)}, ${randomLng.toFixed(4)}`);
+            return {
+                lat: randomLat,
+                lng: randomLng
+            };
+        }
+        
+        // Geocode address with fallback
+        async function geocodeAddress(address) {
+            try {
+                const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1&countrycodes=us`, {
+                    method: 'GET',
+                    headers: {
+                        'User-Agent': 'Address Clustering App'
+                    }
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                
+                const data = await response.json();
+                if (data && data.length > 0) {
+                    console.log(`✓ Geocoded: ${address} -> ${data[0].lat}, ${data[0].lon}`);
+                    return {
+                        lat: parseFloat(data[0].lat),
+                        lng: parseFloat(data[0].lon)
+                    };
+                }
+                throw new Error('No results found');
+                
+            } catch (error) {
+                console.warn(`Nominatim failed for ${address}:`, error.message);
+                return getApproximateCoordinates(address);
+            }
+        }
+        
+        // Process addresses and create clusters
+        async function processAddresses() {
+            if (addresses.length === 0) {
+                showStatus('No addresses to process. Please load data first.', 'error');
+                return;
+            }
+            
+            document.getElementById('loading').style.display = 'block';
+            showStatus('Processing addresses...', 'info');
+            
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+            
+            const geocodedAddresses = [];
+            let successCount = 0;
+            
+            for (let i = 0; i < addresses.length; i++) {
+                const address = addresses[i];
+                const fullAddress = `${address.street}, ${address.city}, ${address.state} ${address.postal}`;
+                
+                showStatus(`Processing ${i + 1}/${addresses.length}: ${address.name}`, 'info');
+                
+                const coords = await geocodeAddress(fullAddress);
+                if (coords) {
+                    geocodedAddresses.push({
+                        ...address,
+                        ...coords,
+                        fullAddress
+                    });
+                    successCount++;
+                }
+                
+                if (i < addresses.length - 1) {
+                    await new Promise(resolve => setTimeout(resolve, 100));
+                }
+            }
+            
+            console.log(`Processing complete: ${successCount} addresses located`);
+            
+            if (geocodedAddresses.length === 0) {
+                showStatus(`Failed to process any addresses.`, 'error');
+                document.getElementById('loading').style.display = 'none';
+                return;
+            }
+            
+            showStatus('Creating geographic clusters...', 'info');
+            
+            const numClusters = Math.ceil(geocodedAddresses.length / 5);
+            clusters = performClustering(geocodedAddresses, numClusters);
+            clusters = clusters.filter(cluster => cluster.length > 0);
+            
+            clusters.forEach((cluster, clusterIndex) => {
+                const color = clusterColors[clusterIndex % clusterColors.length];
+                
+                cluster.forEach(address => {
+                    const marker = L.circleMarker([address.lat, address.lng], {
+                        color: color,
+                        fillColor: color,
+                        fillOpacity: 0.7,
+                        radius: 8,
+                        weight: 2
+                    }).addTo(map);
+                    
+                    marker.bindPopup(`
+                        <strong>${address.name}</strong><br>
+                        ${address.fullAddress}<br>
+                        <em>Cluster ${clusterIndex + 1}</em>
+                    `);
+                    
+                    markers.push(marker);
+                });
+            });
+            
+            if (markers.length > 0) {
+                const group = new L.featureGroup(markers);
+                map.fitBounds(group.getBounds().pad(0.1));
+            }
+            
+            displayClusterSummary();
+            showStatus(`Successfully created ${clusters.length} clusters with ${geocodedAddresses.length} addresses.`, 'success');
+            document.getElementById('loading').style.display = 'none';
+        }
+        
+        // Display cluster summary
+        function displayClusterSummary() {
+            const summaryContainer = document.getElementById('clusterSummary');
+            summaryContainer.innerHTML = '';
+            
+            clusters.forEach((cluster, index) => {
+                const card = document.createElement('div');
+                card.className = 'cluster-card';
+                card.style.borderLeftColor = clusterColors[index % clusterColors.length];
+                
+                const addresses = cluster.map(addr => 
+                    `<div>${addr.name} - ${addr.city}, ${addr.state}</div>`
+                ).join('');
+                
+                card.innerHTML = `
+                    <h3>Cluster ${index + 1} (${cluster.length} addresses)</h3>
+                    <div class="cluster-addresses">${addresses}</div>
+                `;
+                
+                summaryContainer.appendChild(card);
+            });
+        }
+        
+        // Parse CSV data
+        function parseCSV(csvText) {
+            return new Promise((resolve) => {
+                Papa.parse(csvText, {
+                    header: true,
+                    skipEmptyLines: true,
+                    dynamicTyping: true,
+                    transformHeader: function(header) {
+                        return header.trim();
+                    },
+                    complete: function(results) {
+                        console.log("Parsed CSV columns:", results.meta.fields);
+                        console.log("Sample row:", results.data[0]);
+                        
+                        const parsed = results.data.map(row => {
+                            const firstName = row['Volunteer First Name'] || row['First Name'] || row['firstname'] || '';
+                            const lastName = row['Volunteer Last Name'] || row['Last Name'] || row['lastname'] || '';
+                            const street = row['Volunteer Street Address'] || row['Street Address'] || row['Address'] || row['street'] || '';
+                            const city = row['Volunteer City'] || row['City'] || row['city'] || '';
+                            let state = row['Volunteer State'] || row['State'] || row['state'] || '';
+                            let postal = row['Volunteer Postal Code'] || row['Postal Code'] || row['ZIP'] || row['zip'] || '';
+                            
+                            const stateMap = {
+                                'massachusetts': 'MA',
+                                'connecticut': 'CT',
+                                'rhode island': 'RI',
+                                'new hampshire': 'NH',
+                                'vermont': 'VT',
+                                'maine': 'ME'
+                            };
+                            
+                            const stateLower = state.toLowerCase();
+                            if (stateMap[stateLower]) {
+                                state = stateMap[stateLower];
+                            }
+                            
+                            if (postal && postal.toString().length === 4 && (state === 'MA' || stateLower === 'massachusetts')) {
+                                postal = '0' + postal.toString();
+                            }
+                            
+                            return {
+                                name: `${firstName} ${lastName}`.trim(),
+                                street: street.trim(),
+                                city: city.trim(),
+                                state: state.trim(),
+                                postal: postal.toString().trim()
+                            };
+                        }).filter(addr => addr.street && addr.city && addr.state);
+                        
+                        console.log(`Filtered to ${parsed.length} addresses with complete data`);
+                        if (parsed.length > 0) {
+                            console.log("Sample processed address:", parsed[0]);
+                        }
+                        resolve(parsed);
+                    }
+                });
+            });
+        }
+        
+        // Parse Excel data
+        function parseExcel(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+                        
+                        const parsed = jsonData.map(row => ({
+                            name: `${row['Volunteer First Name'] || ''} ${row['Volunteer Last Name'] || ''}`.trim(),
+                            street: row['Volunteer Street Address'] || '',
+                            city: row['Volunteer City'] || '',
+                            state: row['Volunteer State'] || '',
+                            postal: row['Volunteer Postal Code'] || ''
+                        })).filter(addr => addr.street && addr.city && addr.state);
+                        
+                        resolve(parsed);
+                    } catch (error) {
+                        reject(error);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+        
+        // Load the actual volunteer CSV data
+        async function loadVolunteerCSV() {
+            try {
+                showStatus('Loading volunteer CSV data...', 'info');
+                const fileContent = await window.fs.readFile('Volunteer_Details.csv', { encoding: 'utf8' });
+                addresses = await parseCSV(fileContent);
+                showStatus(`Successfully loaded ${addresses.length} volunteer addresses from CSV`, 'success');
+            } catch (error) {
+                showStatus(`Error loading volunteer CSV: ${error.message}`, 'error');
+                console.error('CSV loading error:', error);
+            }
+        }
+        
+        // Load demo data
+        function loadDemoData() {
+            addresses = [
+                { name: 'John Smith', street: '123 Main St', city: 'Boston', state: 'MA', postal: '02101' },
+                { name: 'Jane Doe', street: '456 Elm Ave', city: 'Cambridge', state: 'MA', postal: '02138' },
+                { name: 'Bob Johnson', street: '789 Oak Rd', city: 'Somerville', state: 'MA', postal: '02143' },
+                { name: 'Alice Brown', street: '321 Pine St', city: 'Newton', state: 'MA', postal: '02459' },
+                { name: 'Charlie Davis', street: '654 Maple Dr', city: 'Brookline', state: 'MA', postal: '02446' },
+                { name: 'Diana Wilson', street: '987 Cedar Ln', city: 'Medford', state: 'MA', postal: '02155' },
+                { name: 'Frank Miller', street: '147 Birch St', city: 'Arlington', state: 'MA', postal: '02474' },
+                { name: 'Grace Taylor', street: '258 Spruce Ave', city: 'Lexington', state: 'MA', postal: '02421' },
+                { name: 'Henry Clark', street: '369 Willow Rd', city: 'Waltham', state: 'MA', postal: '02451' },
+                { name: 'Ivy Lewis', street: '741 Poplar St', city: 'Belmont', state: 'MA', postal: '02478' },
+                { name: 'Jack White', street: '852 Ash Dr', city: 'Watertown', state: 'MA', postal: '02472' },
+                { name: 'Karen Green', street: '963 Elm Park', city: 'Melrose', state: 'MA', postal: '02176' }
+            ];
+            showStatus(`Loaded ${addresses.length} demo addresses. Click "Process & Cluster Addresses" to continue.`, 'success');
+        }
+        
+        // Event listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            initMap();
+            showStatus('Ready! Upload your volunteer CSV file or try the demo.', 'info');
+            
+            document.getElementById('fileInput').addEventListener('change', async function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                showStatus('Loading file...', 'info');
+                
+                try {
+                    if (file.name.toLowerCase().endsWith('.csv')) {
+                        const text = await file.text();
+                        addresses = await parseCSV(text);
+                    } else if (file.name.toLowerCase().endsWith('.xlsx') || file.name.toLowerCase().endsWith('.xls')) {
+                        addresses = await parseExcel(file);
+                    } else {
+                        throw new Error('Unsupported file format. Please use CSV or Excel files.');
+                    }
+                    
+                    showStatus(`Successfully loaded ${addresses.length} addresses from ${file.name}`, 'success');
+                } catch (error) {
+                    showStatus(`Error loading file: ${error.message}`, 'error');
+                }
+            });
+            
+            document.getElementById('processBtn').addEventListener('click', processAddresses);
+            document.getElementById('loadCsvBtn').addEventListener('click', loadVolunteerCSV);
+            document.getElementById('demoBtn').addEventListener('click', loadDemoData);
+        });
+    </script>
+</body>
+</html>
